@@ -110,3 +110,10 @@
 .auth-switch-link:hover::after {
     width: 100%;
 }
+
+.auth-field input,
+.auth-field select {
+    font-size: 17px;
+    padding: 12px 16px;
+    border: 2px solid var(--border-pink);
+}

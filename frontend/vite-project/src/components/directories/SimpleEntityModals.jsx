@@ -21,8 +21,8 @@ export function CreateCoordinatesModal({ isOpen, onClose, onSubmit }) {
         const parsedX = Number(x);
         const parsedY = Number(y);
 
-        if (x === '' || Number.isNaN(parsedX)) {
-            showNotification('x must be a valid number', 'error');
+        if (x === '' || Number.isNaN(parsedX) || !Number.isFinite(parsedX)) {
+            showNotification('x must be a valid finite number', 'error');
             return;
         }
         if (y === '' || !Number.isInteger(parsedY)) {

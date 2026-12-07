@@ -17,13 +17,14 @@ import { AddressFormModal } from '../components/directories/AddressFormModal';
 import { PersonFormModal } from '../components/directories/PersonFormModal';
 import { OrganizationFormModal } from '../components/directories/OrganizationFormModal';
 import './DirectoriesPage.css';
+import './WorkersPage.css';
 
 const ENTITY_CONFIG = {
-    coordinates: { label: 'coordinates', api: coordinatesApi, canEdit: false },
-    location: { label: 'locations', api: locationApi, canEdit: false },
-    address: { label: 'addresses', api: addressApi, canEdit: true },
-    person: { label: 'persons', api: personApi, canEdit: true },
-    organization: { label: 'organizations', api: organizationApi, canEdit: true },
+    coordinates: { label: 'coordinates', api: coordinatesApi, canEdit: false, needsFull: false },
+    location: { label: 'locations', api: locationApi, canEdit: false, needsFull: false },
+    address: { label: 'addresses', api: addressApi, canEdit: true, needsFull: false },
+    person: { label: 'persons', api: personApi, canEdit: true, needsFull: true },
+    organization: { label: 'organizations', api: organizationApi, canEdit: true, needsFull: true },
 };
 
 export function DirectoriesPage({ wsEvent }) {
@@ -31,6 +32,9 @@ export function DirectoriesPage({ wsEvent }) {
 
     const [activeEntity, setActiveEntity] = useState('coordinates');
     const [items, setItems] = useState([]);
+    const [totalCount, setTotalCount] = useState(0);
+    const [page, setPage] = useState(0);
+    const [size, setSize] = useState(10);
     const [isLoading, setIsLoading] = useState(false);
 
     const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -44,18 +48,28 @@ export function DirectoriesPage({ wsEvent }) {
     const fetchItems = useCallback(async () => {
         setIsLoading(true);
         try {
-            const data = await currentConfig.api.getAll();
-            setItems(data || []);
+            const { items: loaded, totalCount: total } = await currentConfig.api.getPaginated({
+                offset: page * size,
+                limit: size,
+                full: currentConfig.needsFull,
+            });
+            setItems(loaded);
+            setTotalCount(total);
         } catch (error) {
             showNotification(error.message || `failed to load ${currentConfig.label}`, 'error');
         } finally {
             setIsLoading(false);
         }
-    }, [currentConfig, showNotification]);
+    }, [currentConfig, page, size, showNotification]);
 
     useEffect(() => {
         fetchItems();
     }, [fetchItems, wsEvent]);
+
+    const handleTabChange = (entityKey) => {
+        setActiveEntity(entityKey);
+        setPage(0);
+    };
 
     const handleCreate = async (dto) => {
         try {
@@ -229,6 +243,8 @@ export function DirectoriesPage({ wsEvent }) {
         }
     };
 
+    const totalPages = Math.max(1, Math.ceil(totalCount / size));
+
     return (
         <div>
             <h2 className="page-title">create and redact {currentConfig.label}</h2>
@@ -240,7 +256,7 @@ export function DirectoriesPage({ wsEvent }) {
                             key={key}
                             type="button"
                             className={`subtab-btn ${activeEntity === key ? 'active' : ''}`}
-                            onClick={() => setActiveEntity(key)}
+                            onClick={() => handleTabChange(key)}
                         >
                             {cfg.label}
                         </button>
@@ -293,6 +309,46 @@ export function DirectoriesPage({ wsEvent }) {
                         </tbody>
                     </table>
                 )}
+            </div>
+
+            <div className="pagination-bar">
+                <div className="pagination-info">
+                    total {currentConfig.label}: {totalCount} | page {page + 1} of {totalPages}
+                </div>
+
+                <div className="pagination-controls">
+                    <label>
+                        rows:{' '}
+                        <select
+                            className="page-size-select"
+                            value={size}
+                            onChange={(e) => {
+                                setSize(Number(e.target.value));
+                                setPage(0);
+                            }}
+                        >
+                            <option value={5}>5</option>
+                            <option value={10}>10</option>
+                            <option value={20}>20</option>
+                        </select>
+                    </label>
+
+                    <button
+                        type="button"
+                        disabled={page === 0}
+                        onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    >
+                        {'<- prev'}
+                    </button>
+
+                    <button
+                        type="button"
+                        disabled={page + 1 >= totalPages}
+                        onClick={() => setPage((p) => p + 1)}
+                    >
+                        {'next ->'}
+                    </button>
+                </div>
             </div>
 
             {activeEntity === 'coordinates' && (

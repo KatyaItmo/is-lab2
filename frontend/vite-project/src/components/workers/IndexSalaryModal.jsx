@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { Modal } from '../Modal';
 import { useNotification } from '../../context/NotificationContext';
 
+const MAX_SALARY = 10000000;
+
 export function IndexSalaryModal({ isOpen, onClose, worker, onSubmit }) {
     const { showNotification } = useNotification();
     const [coefficient, setCoefficient] = useState('2');
@@ -19,6 +21,10 @@ export function IndexSalaryModal({ isOpen, onClose, worker, onSubmit }) {
         const parsed = Number(coefficient);
         if (!Number.isInteger(parsed) || parsed < 1) {
             showNotification('coefficient must be an integer >= 1', 'error');
+            return;
+        }
+        if (worker.salary * parsed > MAX_SALARY) {
+            showNotification(`indexed salary cannot exceed ${MAX_SALARY}`, 'error');
             return;
         }
 

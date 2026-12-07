@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
+import { enumApi } from '../api/service';
 import './AuthPage.css';
 
 export function AuthPage() {
@@ -10,7 +11,28 @@ export function AuthPage() {
     const [isRegisterMode, setIsRegisterMode] = useState(false);
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
+    const [role, setRole] = useState('USER');
+    const [adminSecret, setAdminSecret] = useState('');
+    const [availableRoles, setAvailableRoles] = useState(['USER', 'ADMIN']);
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    useEffect(() => {
+        if (!isRegisterMode) return;
+
+        let isMounted = true;
+        enumApi.getRoles()
+            .then((roles) => {
+                if (isMounted && Array.isArray(roles) && roles.length > 0) {
+                    setAvailableRoles(roles);
+                }
+            })
+            .catch(() => {
+            });
+
+        return () => {
+            isMounted = false;
+        };
+    }, [isRegisterMode]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -20,11 +42,16 @@ export function AuthPage() {
             return;
         }
 
+        if (isRegisterMode && role === 'ADMIN' && !adminSecret.trim()) {
+            showNotification('admin secret code is required', 'error');
+            return;
+        }
+
         setIsSubmitting(true);
         try {
             if (isRegisterMode) {
-                await register(username, password);
-                showNotification(`welcome, @${username.trim()}!`, 'success');
+                await register(username, password, role, adminSecret);
+                showNotification(`welcome, @${username.trim()} (${role.toLowerCase()})!`, 'success');
             } else {
                 await login(username, password);
                 showNotification(`logged in as @${username.trim()}`, 'success');
@@ -39,6 +66,16 @@ export function AuthPage() {
     const toggleMode = () => {
         setIsRegisterMode((prev) => !prev);
         setPassword('');
+        setRole('USER');
+        setAdminSecret('');
+    };
+
+    const handleRoleChange = (e) => {
+        const selectedRole = e.target.value;
+        setRole(selectedRole);
+        if (selectedRole !== 'ADMIN') {
+            setAdminSecret('');
+        }
     };
 
     return (
@@ -52,7 +89,7 @@ export function AuthPage() {
                         <input
                             id="username"
                             type="text"
-                            placeholder="enter username..."
+                            placeholder="enter username"
                             value={username}
                             onChange={(e) => setUsername(e.target.value)}
                             disabled={isSubmitting}
@@ -65,13 +102,46 @@ export function AuthPage() {
                         <input
                             id="password"
                             type="password"
-                            placeholder="enter password..."
+                            placeholder="enter password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             disabled={isSubmitting}
                             autoComplete={isRegisterMode ? 'new-password' : 'current-password'}
                         />
                     </div>
+
+                    {isRegisterMode && (
+                        <div className="auth-field">
+                            <label htmlFor="role">role</label>
+                            <select
+                                id="role"
+                                value={role}
+                                onChange={handleRoleChange}
+                                disabled={isSubmitting}
+                            >
+                                {availableRoles.map((r) => (
+                                    <option key={r} value={r}>
+                                        {r.toLowerCase()}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
+
+                    {isRegisterMode && role === 'ADMIN' && (
+                        <div className="auth-field">
+                            <label htmlFor="adminSecret">admin secret code</label>
+                            <input
+                                id="adminSecret"
+                                type="password"
+                                placeholder="enter secret code"
+                                value={adminSecret}
+                                onChange={(e) => setAdminSecret(e.target.value)}
+                                disabled={isSubmitting}
+                                autoComplete="off"
+                            />
+                        </div>
+                    )}
 
                     <button type="submit" className="auth-submit-btn" disabled={isSubmitting}>
                         {isSubmitting ? 'please wait...' : isRegisterMode ? 'register' : 'login'}

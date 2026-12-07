@@ -7,15 +7,16 @@
     <persistence-unit name="myAppPU" transaction-type="RESOURCE_LOCAL">
         <provider>org.eclipse.persistence.jpa.PersistenceProvider</provider>
 
-        <class>org.itmo.is.lab1.entities.Coordinates</class>
-        <class>org.itmo.is.lab1.entities.Location</class>
-        <class>org.itmo.is.lab1.entities.Address</class>
-        <class>org.itmo.is.lab1.entities.Organization</class>
-        <class>org.itmo.is.lab1.entities.Person</class>
-        <class>org.itmo.is.lab1.entities.Worker</class>
-        <class>org.itmo.is.lab1.entities.User</class>
+        <class>org.itmo.is.lab2.entities.Coordinates</class>
+        <class>org.itmo.is.lab2.entities.Location</class>
+        <class>org.itmo.is.lab2.entities.Address</class>
+        <class>org.itmo.is.lab2.entities.Organization</class>
+        <class>org.itmo.is.lab2.entities.Person</class>
+        <class>org.itmo.is.lab2.entities.Worker</class>
+        <class>org.itmo.is.lab2.entities.User</class>
+        <class>org.itmo.is.lab2.entities.ImportHistory</class>
 
-        <class>org.itmo.is.lab1.converters.ZonedDateTimeConverter</class>
+        <class>org.itmo.is.lab2.converters.ZonedDateTimeConverter</class>
 
         <properties>
             <property name="jakarta.persistence.jdbc.driver" value="org.postgresql.Driver"/>
@@ -28,6 +29,9 @@
             <property name="eclipselink.target-database" value="org.eclipse.persistence.platform.database.PostgreSQLPlatform"/>
             <property name="eclipselink.ddl-generation" value="none"/>
             <property name="eclipselink.weaving" value="false"/>
+
+            <property name="eclipselink.jdbc.batch-writing" value="JDBC"/>
+            <property name="eclipselink.jdbc.batch-writing.size" value="50"/>
         </properties>
     </persistence-unit>
 </persistence>

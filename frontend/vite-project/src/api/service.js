@@ -1,9 +1,39 @@
 import { request } from './httpClient';
 
+function buildQueryParams({ full, offset, limit } = {}) {
+    const params = new URLSearchParams();
+    if (full) {
+        params.append('full', 'true');
+    }
+    if (offset !== undefined && offset !== null && limit !== undefined && limit !== null) {
+        params.append('offset', String(offset));
+        params.append('limit', String(limit));
+    }
+    const qs = params.toString();
+    return qs ? `?${qs}` : '';
+}
+
 function createEntityApi(basePath) {
     return {
-        getAll: async () => {
-            const { data } = await request(basePath);
+        getAll: async (pagination) => {
+            const query = buildQueryParams(pagination);
+            const { data } = await request(`${basePath}${query}`);
+            return data;
+        },
+
+        getPaginated: async ({ offset = 0, limit = 10, full = false } = {}) => {
+            const query = buildQueryParams({ full, offset, limit });
+            const { data, headers } = await request(`${basePath}${query}`);
+            const totalCount = Number(headers.get('total-count')) || 0;
+            return {
+                items: data || [],
+                totalCount,
+            };
+        },
+
+        getAllFull: async (pagination) => {
+            const query = buildQueryParams({ full: true, ...(pagination || {}) });
+            const { data } = await request(`${basePath}${query}`);
             return data;
         },
 
@@ -40,8 +70,9 @@ function createEntityApi(basePath) {
             return data;
         },
 
-        getExcept: async (id) => {
-            const { data } = await request(`${basePath}/except/${id}`);
+        getExcept: async (id, pagination) => {
+            const query = buildQueryParams(pagination);
+            const { data } = await request(`${basePath}/except/${id}${query}`);
             return data;
         },
 
@@ -147,6 +178,34 @@ export const workerApi = {
     },
 };
 
+export const importApi = {
+    uploadCsv: async (file) => {
+        const formData = new FormData();
+        formData.append('file', file);
+
+        const { data } = await request('/import', {
+            method: 'POST',
+            body: formData,
+        });
+        return data;
+    },
+
+    getHistory: async ({ page = 0, size = 10 } = {}) => {
+        const params = new URLSearchParams({
+            page: String(page),
+            size: String(size),
+        });
+
+        const { data, headers } = await request(`/import/history?${params.toString()}`);
+        const totalCount = Number(headers.get('total-count')) || 0;
+
+        return {
+            items: data || [],
+            totalCount,
+        };
+    },
+};
+
 export const enumApi = {
     getColors: async () => {
         const { data } = await request('/enum/color');
@@ -170,6 +229,11 @@ export const enumApi = {
 
     getStatuses: async () => {
         const { data } = await request('/enum/status');
+        return data;
+    },
+
+    getRoles: async () => {
+        const { data } = await request('/enum/role');
         return data;
     },
 };

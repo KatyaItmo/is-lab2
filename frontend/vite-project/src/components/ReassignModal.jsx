@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Modal } from './Modal';
+import { PaginatedSelect } from './PaginatedSelect';
 import { useNotification } from '../context/NotificationContext';
 import './ReassignModal.css';
 
@@ -30,7 +31,7 @@ function formatReplacementOption(entityType, item) {
         case 'person':
             return `#${item.id} (passport: ${item.passportId})`;
         case 'organization':
-            return `organization #${item.id}`;
+            return `#${item.id} (${item.type || 'NO_TYPE'}, turnover: ${item.annualTurnover})`;
         default:
             return `#${item.id}`;
     }
@@ -47,41 +48,29 @@ export function ReassignModal({
     const { showNotification } = useNotification();
 
     const [dependencies, setDependencies] = useState([]);
-    const [availableOptions, setAvailableOptions] = useState([]);
     const [selections, setSelections] = useState({});
     const [isLoading, setIsLoading] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const fetchExceptPage = useCallback(
+        (offset, limit) => api.getExcept(targetId, { offset, limit }),
+        [api, targetId]
+    );
 
     const loadConflictData = useCallback(async () => {
         if (!targetId || !api) return;
 
         setIsLoading(true);
         try {
-            const [deps, exceptList] = await Promise.all([
-                api.getDependencies(targetId),
-                api.getExcept(targetId),
-            ]);
-
+            const deps = await api.getDependencies(targetId);
             const safeDeps = deps || [];
-            const safeOptions = exceptList || [];
-
             setDependencies(safeDeps);
-            setAvailableOptions(safeOptions);
 
             const initialSelections = {};
             safeDeps.forEach((dep) => {
                 const key = `${dep.entityType}_${dep.entityId}`;
-                const nullable = isNullableDependency(entityType, dep.entityType);
-
-                if (safeOptions.length > 0) {
-                    initialSelections[key] = String(safeOptions[0].id);
-                } else if (nullable) {
-                    initialSelections[key] = 'null';
-                } else {
-                    initialSelections[key] = '';
-                }
+                initialSelections[key] = '';
             });
-
             setSelections(initialSelections);
         } catch (error) {
             showNotification(error.message || 'failed to load dependencies', 'error');
@@ -89,11 +78,11 @@ export function ReassignModal({
         } finally {
             setIsLoading(false);
         }
-    }, [targetId, api, entityType, showNotification, onClose]);
+    }, [targetId, api, showNotification, onClose]);
 
     useEffect(() => {
         if (isOpen) {
-            loadConflictData().then(r => {});
+            loadConflictData();
         }
     }, [isOpen, loadConflictData]);
 
@@ -110,9 +99,10 @@ export function ReassignModal({
         const updates = [];
         for (const dep of dependencies) {
             const key = `${dep.entityType}_${dep.entityId}`;
+            const nullable = isNullableDependency(entityType, dep.entityType);
             const chosen = selections[key];
 
-            if (!chosen) {
+            if (!chosen && !nullable) {
                 showNotification(
                     `please select a replacement for ${dep.entityType.toLowerCase()} #${dep.entityId}`,
                     'error'
@@ -123,7 +113,7 @@ export function ReassignModal({
             updates.push({
                 entityType: dep.entityType,
                 entityId: dep.entityId,
-                replacementId: chosen === 'null' ? null : Number(chosen),
+                replacementId: !chosen || chosen === 'null' ? null : Number(chosen),
             });
         }
 
@@ -195,24 +185,17 @@ export function ReassignModal({
                                                 <tr key={key}>
                                                     <td className="dep-id-cell">#{dep.entityId}</td>
                                                     <td>
-                                                        <select
-                                                            className="reassign-select"
+                                                        <PaginatedSelect
                                                             value={selections[key] ?? ''}
-                                                            onChange={(e) => handleSelectionChange(key, e.target.value)}
+                                                            onChange={(val) => handleSelectionChange(key, val)}
+                                                            fetchPage={fetchExceptPage}
+                                                            formatOption={(opt) => formatReplacementOption(entityType, opt)}
+                                                            placeholder={`select new ${entityType}`}
+                                                            allowEmpty={nullable}
+                                                            emptyLabel="(none)"
+                                                            autoSelectFirst={!nullable}
                                                             disabled={isSubmitting}
-                                                        >
-                                                            {!nullable && availableOptions.length === 0 && (
-                                                                <option value="">no other {entityType} available</option>
-                                                            )}
-                                                            {nullable && (
-                                                                <option value="null">(none)</option>
-                                                            )}
-                                                            {availableOptions.map((opt) => (
-                                                                <option key={opt.id} value={opt.id}>
-                                                                    {formatReplacementOption(entityType, opt)}
-                                                                </option>
-                                                            ))}
-                                                        </select>
+                                                        />
                                                     </td>
                                                 </tr>
                                             );

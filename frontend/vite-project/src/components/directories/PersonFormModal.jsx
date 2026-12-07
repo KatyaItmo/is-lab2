@@ -1,8 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Modal } from '../Modal';
+import { PaginatedSelect, CustomSelect } from '../PaginatedSelect';
 import { locationApi, enumApi } from '../../api/service';
 import { useNotification } from '../../context/NotificationContext';
 import '../workers/WorkerModals.css';
+
+const MIN_AGE_YEARS = 18;
+const MAX_AGE_YEARS = 100;
+const MIN_HEIGHT = 50;
+const MAX_HEIGHT = 250;
+const PASSPORT_REGEX = /^[A-Za-z0-9-]{8,20}$/;
 
 function toDateInputValue(dateValue) {
     if (!dateValue) return '';
@@ -12,11 +19,22 @@ function toDateInputValue(dateValue) {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+function getBirthdayBounds() {
+    const now = new Date();
+    const maxDate = new Date(now.getFullYear() - MIN_AGE_YEARS, now.getMonth(), now.getDate());
+    const minDate = new Date(now.getFullYear() - MAX_AGE_YEARS, now.getMonth(), now.getDate());
+    return {
+        minBirthdayStr: toDateInputValue(minDate),
+        maxBirthdayStr: toDateInputValue(maxDate),
+        minDate,
+        maxDate,
+    };
+}
+
 export function PersonFormModal({ isOpen, onClose, initialPerson, onSubmit }) {
     const { showNotification } = useNotification();
     const isEditMode = Boolean(initialPerson);
 
-    const [locationsList, setLocationsList] = useState([]);
     const [colorsList, setColorsList] = useState([]);
     const [countriesList, setCountriesList] = useState([]);
     const [isLoadingRefs, setIsLoadingRefs] = useState(false);
@@ -30,24 +48,25 @@ export function PersonFormModal({ isOpen, onClose, initialPerson, onSubmit }) {
     const [nationality, setNationality] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
+    const { minBirthdayStr, maxBirthdayStr, minDate, maxDate } = getBirthdayBounds();
+
+    const fetchLocationsPage = useCallback(
+        (offset, limit) => locationApi.getAll({ offset, limit }),
+        []
+    );
+
     useEffect(() => {
         if (!isOpen) return;
 
         let isCancelled = false;
         setIsLoadingRefs(true);
 
-        Promise.all([
-            locationApi.getAll(),
-            enumApi.getColors(),
-            enumApi.getCountries(),
-        ])
-            .then(([locations, colors, countries]) => {
+        Promise.all([enumApi.getColors(), enumApi.getCountries()])
+            .then(([colors, countries]) => {
                 if (isCancelled) return;
-                const safeLocations = locations || [];
                 const safeColors = colors || [];
                 const safeCountries = countries || [];
 
-                setLocationsList(safeLocations);
                 setColorsList(safeColors);
                 setCountriesList(safeCountries);
 
@@ -62,7 +81,7 @@ export function PersonFormModal({ isOpen, onClose, initialPerson, onSubmit }) {
                 } else {
                     setEyeColor(safeColors.length > 0 ? safeColors[0] : '');
                     setHairColor('');
-                    setLocationId(safeLocations.length > 0 ? String(safeLocations[0].id) : '');
+                    setLocationId('');
                     setBirthday('2000-01-01');
                     setHeight('');
                     setPassportId('');
@@ -104,15 +123,20 @@ export function PersonFormModal({ isOpen, onClose, initialPerson, onSubmit }) {
             showNotification('invalid birthday date', 'error');
             return;
         }
-
-        const parsedHeight = Number(height);
-        if (!Number.isInteger(parsedHeight) || parsedHeight < 1) {
-            showNotification('height must be an integer >= 1', 'error');
+        if (parsedBirthday > maxDate || parsedBirthday < minDate) {
+            showNotification(`person age must be between ${MIN_AGE_YEARS} and ${MAX_AGE_YEARS} years`, 'error');
             return;
         }
 
-        if (!passportId.trim() || passportId.trim().length < 8) {
-            showNotification('passport id must be at least 8 characters long', 'error');
+        const parsedHeight = Number(height);
+        if (!Number.isInteger(parsedHeight) || parsedHeight < MIN_HEIGHT || parsedHeight > MAX_HEIGHT) {
+            showNotification(`height must be an integer between ${MIN_HEIGHT} and ${MAX_HEIGHT}`, 'error');
+            return;
+        }
+
+        const trimmedPassport = passportId.trim();
+        if (!PASSPORT_REGEX.test(trimmedPassport)) {
+            showNotification('passport id must be 8-20 latin letters, digits or hyphens', 'error');
             return;
         }
 
@@ -123,7 +147,7 @@ export function PersonFormModal({ isOpen, onClose, initialPerson, onSubmit }) {
             locationId: Number(locationId),
             birthday: parsedBirthday.toISOString(),
             height: parsedHeight,
-            passportId: passportId.trim(),
+            passportId: trimmedPassport,
             nationality: nationality || null,
         };
 
@@ -149,10 +173,11 @@ export function PersonFormModal({ isOpen, onClose, initialPerson, onSubmit }) {
                 <form className="modal-form" onSubmit={handleSubmit}>
                     <div className="form-grid-2">
                         <div className="modal-field">
-                            <label>passport id (min 8 chars) *</label>
+                            <label>passport id (8-20 chars) *</label>
                             <input
                                 type="text"
                                 minLength={8}
+                                maxLength={20}
                                 value={passportId}
                                 onChange={(e) => setPassportId(e.target.value)}
                                 placeholder="4015123456"
@@ -161,9 +186,11 @@ export function PersonFormModal({ isOpen, onClose, initialPerson, onSubmit }) {
                         </div>
 
                         <div className="modal-field">
-                            <label>birthday *</label>
+                            <label>birthday (age {MIN_AGE_YEARS}-{MAX_AGE_YEARS}) *</label>
                             <input
                                 type="date"
+                                min={minBirthdayStr}
+                                max={maxBirthdayStr}
                                 value={birthday}
                                 onChange={(e) => setBirthday(e.target.value)}
                                 required
@@ -171,10 +198,11 @@ export function PersonFormModal({ isOpen, onClose, initialPerson, onSubmit }) {
                         </div>
 
                         <div className="modal-field">
-                            <label>height (integer {'>='} 1) *</label>
+                            <label>height ({MIN_HEIGHT}-{MAX_HEIGHT} cm) *</label>
                             <input
                                 type="number"
-                                min="1"
+                                min={MIN_HEIGHT}
+                                max={MAX_HEIGHT}
                                 step="1"
                                 value={height}
                                 onChange={(e) => setHeight(e.target.value)}
@@ -185,64 +213,50 @@ export function PersonFormModal({ isOpen, onClose, initialPerson, onSubmit }) {
 
                         <div className="modal-field">
                             <label>location *</label>
-                            <select
+                            <PaginatedSelect
                                 value={locationId}
-                                onChange={(e) => setLocationId(e.target.value)}
-                                required
-                            >
-                                <option value="">select location</option>
-                                {locationsList.map((loc) => (
-                                    <option key={loc.id} value={loc.id}>
-                                        #{loc.id} (x: {loc.x}, y: {loc.y}, z: {loc.z})
-                                    </option>
-                                ))}
-                            </select>
+                                onChange={setLocationId}
+                                fetchPage={fetchLocationsPage}
+                                formatOption={(loc) => `#${loc.id} (x: ${loc.x}, y: ${loc.y}, z: ${loc.z})`}
+                                placeholder="select location"
+                                autoSelectFirst={!isEditMode}
+                                disabled={isSubmitting}
+                            />
                         </div>
 
                         <div className="modal-field">
                             <label>eye color *</label>
-                            <select
+                            <CustomSelect
                                 value={eyeColor}
-                                onChange={(e) => setEyeColor(e.target.value)}
-                                required
-                            >
-                                <option value="">select color</option>
-                                {colorsList.map((c) => (
-                                    <option key={c} value={c}>
-                                        {c}
-                                    </option>
-                                ))}
-                            </select>
+                                onChange={setEyeColor}
+                                options={colorsList}
+                                placeholder="select color"
+                                disabled={isSubmitting}
+                            />
                         </div>
 
                         <div className="modal-field">
                             <label>hair color (optional)</label>
-                            <select
+                            <CustomSelect
                                 value={hairColor}
-                                onChange={(e) => setHairColor(e.target.value)}
-                            >
-                                <option value="">(none)</option>
-                                {colorsList.map((c) => (
-                                    <option key={c} value={c}>
-                                        {c}
-                                    </option>
-                                ))}
-                            </select>
+                                onChange={setHairColor}
+                                options={colorsList}
+                                allowEmpty={true}
+                                emptyLabel="(none)"
+                                disabled={isSubmitting}
+                            />
                         </div>
 
                         <div className="modal-field">
                             <label>nationality (optional)</label>
-                            <select
+                            <CustomSelect
                                 value={nationality}
-                                onChange={(e) => setNationality(e.target.value)}
-                            >
-                                <option value="">(none)</option>
-                                {countriesList.map((country) => (
-                                    <option key={country} value={country}>
-                                        {country}
-                                    </option>
-                                ))}
-                            </select>
+                                onChange={setNationality}
+                                options={countriesList}
+                                allowEmpty={true}
+                                emptyLabel="(none)"
+                                disabled={isSubmitting}
+                            />
                         </div>
                     </div>
 

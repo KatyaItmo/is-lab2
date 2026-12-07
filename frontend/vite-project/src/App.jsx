@@ -7,6 +7,7 @@ import { AuthPage } from './pages/AuthPage';
 import { WorkersPage } from './pages/WorkersPage';
 import { DirectoriesPage } from './pages/DirectoriesPage';
 import { OperationsPage } from './pages/OperationsPage';
+import { ImportPage } from './pages/ImportPage';
 import './App.css';
 
 export default function App() {
@@ -32,7 +33,6 @@ export default function App() {
         );
     }
 
-
     return (
         <div className="app-container">
             <Header activeTab={activeTab} setActiveTab={setActiveTab} />
@@ -41,6 +41,7 @@ export default function App() {
                 {activeTab === 'workers' && <WorkersPage wsEvent={wsEvent} />}
                 {activeTab === 'directories' && <DirectoriesPage wsEvent={wsEvent} />}
                 {activeTab === 'operations' && <OperationsPage wsEvent={wsEvent} />}
+                {activeTab === 'import' && <ImportPage wsEvent={wsEvent} />}
             </main>
 
             <Footer />

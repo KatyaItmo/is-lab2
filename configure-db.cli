@@ -13,3 +13,7 @@ data-source add \
     --password=password \
     --valid-connection-checker-class-name=org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLValidConnectionChecker \
     --background-validation=true
+
+/subsystem=undertow/server=default-server/http-listener=default:write-attribute(name=max-post-size,value=52428800)
+
+stop-embedded-server

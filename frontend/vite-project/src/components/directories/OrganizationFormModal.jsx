@@ -1,14 +1,19 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Modal } from '../Modal';
+import { PaginatedSelect, CustomSelect } from '../PaginatedSelect';
 import { addressApi, enumApi } from '../../api/service';
 import { useNotification } from '../../context/NotificationContext';
 import '../workers/WorkerModals.css';
+
+const MIN_TURNOVER = 100000;
+const MAX_TURNOVER = 100000000000;
+const MIN_RATING = 1;
+const MAX_RATING = 10;
 
 export function OrganizationFormModal({ isOpen, onClose, initialOrganization, onSubmit }) {
     const { showNotification } = useNotification();
     const isEditMode = Boolean(initialOrganization);
 
-    const [addressesList, setAddressesList] = useState([]);
     const [typesList, setTypesList] = useState([]);
     const [isLoadingRefs, setIsLoadingRefs] = useState(false);
 
@@ -19,20 +24,21 @@ export function OrganizationFormModal({ isOpen, onClose, initialOrganization, on
     const [postalAddressId, setPostalAddressId] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
+    const fetchAddressesPage = useCallback(
+        (offset, limit) => addressApi.getAll({ offset, limit }),
+        []
+    );
+
     useEffect(() => {
         if (!isOpen) return;
 
         let isCancelled = false;
         setIsLoadingRefs(true);
 
-        Promise.all([addressApi.getAll(), enumApi.getOrganizationTypes()])
-            .then(([addresses, orgTypes]) => {
+        enumApi.getOrganizationTypes()
+            .then((orgTypes) => {
                 if (isCancelled) return;
-                const safeAddresses = addresses || [];
-                const safeTypes = orgTypes || [];
-
-                setAddressesList(safeAddresses);
-                setTypesList(safeTypes);
+                setTypesList(orgTypes || []);
 
                 if (initialOrganization) {
                     setOfficialAddressId(
@@ -49,12 +55,12 @@ export function OrganizationFormModal({ isOpen, onClose, initialOrganization, on
                     setAnnualTurnover('');
                     setRating('');
                     setType('');
-                    setPostalAddressId(safeAddresses.length > 0 ? String(safeAddresses[0].id) : '');
+                    setPostalAddressId('');
                 }
             })
             .catch((error) => {
                 if (!isCancelled) {
-                    showNotification(error.message || 'failed to load addresses or types', 'error');
+                    showNotification(error.message || 'failed to load organization types', 'error');
                 }
             })
             .finally(() => {
@@ -70,14 +76,14 @@ export function OrganizationFormModal({ isOpen, onClose, initialOrganization, on
         e.preventDefault();
 
         const parsedTurnover = Number(annualTurnover);
-        if (!Number.isInteger(parsedTurnover) || parsedTurnover < 1) {
-            showNotification('annual turnover must be an integer >= 1', 'error');
+        if (!Number.isInteger(parsedTurnover) || parsedTurnover < MIN_TURNOVER || parsedTurnover > MAX_TURNOVER) {
+            showNotification(`annual turnover must be an integer between ${MIN_TURNOVER} and ${MAX_TURNOVER}`, 'error');
             return;
         }
 
         const parsedRating = Number(rating);
-        if (!Number.isInteger(parsedRating) || parsedRating < 1) {
-            showNotification('rating must be an integer >= 1', 'error');
+        if (!Number.isInteger(parsedRating) || parsedRating < MIN_RATING || parsedRating > MAX_RATING) {
+            showNotification(`rating must be an integer between ${MIN_RATING} and ${MAX_RATING}`, 'error');
             return;
         }
 
@@ -114,7 +120,7 @@ export function OrganizationFormModal({ isOpen, onClose, initialOrganization, on
             isOpen={isOpen}
             onClose={onClose}
             title={isEditMode ? `edit organization: #${initialOrganization.id}` : 'create organization'}
-            maxWidth="860px"
+            maxWidth="960px"
         >
             {isLoadingRefs ? (
                 <p>loading dictionaries...</p>
@@ -122,10 +128,11 @@ export function OrganizationFormModal({ isOpen, onClose, initialOrganization, on
                 <form className="modal-form" onSubmit={handleSubmit}>
                     <div className="form-grid-2">
                         <div className="modal-field">
-                            <label>annual turnover (integer {'>='} 1) *</label>
+                            <label>annual turnover (100000 - 100000000000) *</label>
                             <input
                                 type="number"
-                                min="1"
+                                min={MIN_TURNOVER}
+                                max={MAX_TURNOVER}
                                 step="1"
                                 value={annualTurnover}
                                 onChange={(e) => setAnnualTurnover(e.target.value)}
@@ -135,59 +142,55 @@ export function OrganizationFormModal({ isOpen, onClose, initialOrganization, on
                         </div>
 
                         <div className="modal-field">
-                            <label>rating (integer {'>='} 1) *</label>
+                            <label>rating (1 - 10) *</label>
                             <input
                                 type="number"
-                                min="1"
+                                min={MIN_RATING}
+                                max={MAX_RATING}
                                 step="1"
                                 value={rating}
                                 onChange={(e) => setRating(e.target.value)}
-                                placeholder="10"
+                                placeholder="8"
                                 required
                             />
                         </div>
 
                         <div className="modal-field">
                             <label>postal address *</label>
-                            <select
+                            <PaginatedSelect
                                 value={postalAddressId}
-                                onChange={(e) => setPostalAddressId(e.target.value)}
-                                required
-                            >
-                                <option value="">postal address</option>
-                                {addressesList.map((addr) => (
-                                    <option key={addr.id} value={addr.id}>
-                                        #{addr.id} ({addr.street})
-                                    </option>
-                                ))}
-                            </select>
+                                onChange={setPostalAddressId}
+                                fetchPage={fetchAddressesPage}
+                                formatOption={(addr) => `#${addr.id} (${addr.street})`}
+                                placeholder="select postal address"
+                                autoSelectFirst={!isEditMode}
+                                disabled={isSubmitting}
+                            />
                         </div>
 
                         <div className="modal-field">
                             <label>official address (optional)</label>
-                            <select
+                            <PaginatedSelect
                                 value={officialAddressId}
-                                onChange={(e) => setOfficialAddressId(e.target.value)}
-                            >
-                                <option value="">(none)</option>
-                                {addressesList.map((addr) => (
-                                    <option key={addr.id} value={addr.id}>
-                                        #{addr.id} ({addr.street})
-                                    </option>
-                                ))}
-                            </select>
+                                onChange={setOfficialAddressId}
+                                fetchPage={fetchAddressesPage}
+                                formatOption={(addr) => `#${addr.id} (${addr.street})`}
+                                allowEmpty={true}
+                                emptyLabel="(none)"
+                                disabled={isSubmitting}
+                            />
                         </div>
 
                         <div className="modal-field">
                             <label>organization type (optional)</label>
-                            <select value={type} onChange={(e) => setType(e.target.value)}>
-                                <option value="">(none)</option>
-                                {typesList.map((t) => (
-                                    <option key={t} value={t}>
-                                        {t}
-                                    </option>
-                                ))}
-                            </select>
+                            <CustomSelect
+                                value={type}
+                                onChange={setType}
+                                options={typesList}
+                                allowEmpty={true}
+                                emptyLabel="(none)"
+                                disabled={isSubmitting}
+                            />
                         </div>
                     </div>
 

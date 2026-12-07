@@ -5,15 +5,16 @@ const TABS = [
     { id: 'workers', label: 'workers' },
     { id: 'directories', label: 'other objects' },
     { id: 'operations', label: 'swo' },
+    { id: 'import', label: 'import' },
 ];
 
 export function Header({ activeTab, setActiveTab }) {
-    const { username, isAuthenticated, logout } = useAuth();
+    const { username, role, isAuthenticated, logout } = useAuth();
 
     return (
         <header className="app-header">
             <div className="header-inner">
-                <h1 className="header-title">IS LAB 1 - WORKER MANAGER</h1>
+                <h1 className="header-title">IS LAB 2 - WORKER MANAGER</h1>
 
                 {isAuthenticated && (
                     <nav className="header-nav">
@@ -33,7 +34,9 @@ export function Header({ activeTab, setActiveTab }) {
                 <div className="header-auth">
                     {isAuthenticated ? (
                         <>
-                            <span className="header-username">@{username}</span>
+                            <span className="header-username">
+                                @{username} ({String(role || 'user').toLowerCase()})
+                            </span>
                             <button type="button" className="header-logout-btn" onClick={logout}>
                                 logout
                             </button>

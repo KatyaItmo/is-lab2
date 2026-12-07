@@ -16,9 +16,10 @@ export class ApiError extends Error {
 
 export async function request(endpoint, options = {}) {
     const token = localStorage.getItem('token');
+    const isFormData = options.body instanceof FormData;
 
     const headers = {
-        'Content-Type': 'application/json',
+        ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
         ...options.headers,
     };
 
@@ -34,6 +35,7 @@ export async function request(endpoint, options = {}) {
     if (response.status === 401) {
         localStorage.removeItem('token');
         localStorage.removeItem('username');
+        localStorage.removeItem('role');
         if (onUnauthorizedCallback) {
             onUnauthorizedCallback();
         }

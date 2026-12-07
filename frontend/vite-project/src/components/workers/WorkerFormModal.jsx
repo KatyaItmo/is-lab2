@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Modal } from '../Modal';
+import { PaginatedSelect, CustomSelect } from '../PaginatedSelect';
 import {
     coordinatesApi,
     organizationApi,
@@ -8,6 +9,10 @@ import {
 } from '../../api/service';
 import { useNotification } from '../../context/NotificationContext';
 import './WorkerModals.css';
+
+const MIN_SALARY = 10000;
+const MAX_SALARY = 10000000;
+const MAX_RATING = 10;
 
 function toDateTimeLocal(dateValue) {
     if (!dateValue) return '';
@@ -21,9 +26,6 @@ export function WorkerFormModal({ isOpen, onClose, initialWorker, onSubmit }) {
     const { showNotification } = useNotification();
     const isEditMode = Boolean(initialWorker);
 
-    const [coordinatesList, setCoordinatesList] = useState([]);
-    const [organizationsList, setOrganizationsList] = useState([]);
-    const [personsList, setPersonsList] = useState([]);
     const [positionsList, setPositionsList] = useState([]);
     const [statusesList, setStatusesList] = useState([]);
     const [isLoadingRefs, setIsLoadingRefs] = useState(false);
@@ -39,30 +41,33 @@ export function WorkerFormModal({ isOpen, onClose, initialWorker, onSubmit }) {
     const [personId, setPersonId] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
+    const fetchCoordinatesPage = useCallback(
+        (offset, limit) => coordinatesApi.getAll({ offset, limit }),
+        []
+    );
+
+    const fetchOrganizationsPage = useCallback(
+        (offset, limit) => organizationApi.getAll({ offset, limit }),
+        []
+    );
+
+    const fetchPersonsPage = useCallback(
+        (offset, limit) => personApi.getAll({ offset, limit }),
+        []
+    );
+
     useEffect(() => {
         if (!isOpen) return;
 
         let isCancelled = false;
         setIsLoadingRefs(true);
 
-        Promise.all([
-            coordinatesApi.getAll(),
-            organizationApi.getAll(),
-            personApi.getAll(),
-            enumApi.getPositions(),
-            enumApi.getStatuses(),
-        ])
-            .then(([coords, orgs, persons, positions, statuses]) => {
+        Promise.all([enumApi.getPositions(), enumApi.getStatuses()])
+            .then(([positions, statuses]) => {
                 if (isCancelled) return;
-                const safeCoords = coords || [];
-                const safeOrgs = orgs || [];
-                const safePersons = persons || [];
                 const safePositions = positions || [];
                 const allowedStatuses = (statuses || []).filter((s) => s !== 'FIRED');
 
-                setCoordinatesList(safeCoords);
-                setOrganizationsList(safeOrgs);
-                setPersonsList(safePersons);
                 setPositionsList(safePositions);
                 setStatusesList(allowedStatuses);
 
@@ -86,14 +91,14 @@ export function WorkerFormModal({ isOpen, onClose, initialWorker, onSubmit }) {
                     setPersonId(String(initialWorker.personId ?? ''));
                 } else {
                     setName('');
-                    setCoordinatesId(safeCoords.length > 0 ? String(safeCoords[0].id) : '');
-                    setOrganizationId(safeOrgs.length > 0 ? String(safeOrgs[0].id) : '');
+                    setCoordinatesId('');
+                    setOrganizationId('');
                     setSalary('');
                     setRating('');
                     setStartDate(toDateTimeLocal(new Date()));
                     setPosition('');
                     setStatus(allowedStatuses[0] || 'REGULAR');
-                    setPersonId(safePersons.length > 0 ? String(safePersons[0].id) : '');
+                    setPersonId('');
                 }
             })
             .catch((error) => {
@@ -123,14 +128,14 @@ export function WorkerFormModal({ isOpen, onClose, initialWorker, onSubmit }) {
         }
 
         const parsedSalary = Number(salary);
-        if (!Number.isInteger(parsedSalary) || parsedSalary < 1) {
-            showNotification('salary must be an integer >= 1', 'error');
+        if (!Number.isInteger(parsedSalary) || parsedSalary < MIN_SALARY || parsedSalary > MAX_SALARY) {
+            showNotification(`salary must be an integer between ${MIN_SALARY} and ${MAX_SALARY}`, 'error');
             return;
         }
 
         const parsedRating = Number(rating);
-        if (Number.isNaN(parsedRating) || parsedRating <= 0) {
-            showNotification('rating must be a number > 0', 'error');
+        if (Number.isNaN(parsedRating) || !Number.isFinite(parsedRating) || parsedRating <= 0 || parsedRating > MAX_RATING) {
+            showNotification(`rating must be greater than 0 and <= ${MAX_RATING}`, 'error');
             return;
         }
 
@@ -207,10 +212,11 @@ export function WorkerFormModal({ isOpen, onClose, initialWorker, onSubmit }) {
                         </div>
 
                         <div className="modal-field">
-                            <label>salary (integer &ge; 1) *</label>
+                            <label>salary ({MIN_SALARY} - {MAX_SALARY}) *</label>
                             <input
                                 type="number"
-                                min="1"
+                                min={MIN_SALARY}
+                                max={MAX_SALARY}
                                 step="1"
                                 value={salary}
                                 onChange={(e) => setSalary(e.target.value)}
@@ -220,11 +226,12 @@ export function WorkerFormModal({ isOpen, onClose, initialWorker, onSubmit }) {
                         </div>
 
                         <div className="modal-field">
-                            <label>rating (&gt; 0) *</label>
+                            <label>rating ({">"} 0 and {"<="} {MAX_RATING}) *</label>
                             <input
                                 type="number"
                                 step="any"
                                 min="0.01"
+                                max={MAX_RATING}
                                 value={rating}
                                 onChange={(e) => setRating(e.target.value)}
                                 placeholder="4.8"
@@ -234,80 +241,66 @@ export function WorkerFormModal({ isOpen, onClose, initialWorker, onSubmit }) {
 
                         <div className="modal-field">
                             <label>coordinates *</label>
-                            <select
+                            <PaginatedSelect
                                 value={coordinatesId}
-                                onChange={(e) => setCoordinatesId(e.target.value)}
-                                required
-                            >
-                                <option value="">select coordinates</option>
-                                {coordinatesList.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        #{c.id} (x: {c.x}, y: {c.y})
-                                    </option>
-                                ))}
-                            </select>
+                                onChange={setCoordinatesId}
+                                fetchPage={fetchCoordinatesPage}
+                                formatOption={(c) => `#${c.id} (x: ${c.x}, y: ${c.y})`}
+                                placeholder="select coordinates"
+                                autoSelectFirst={!isEditMode}
+                                disabled={isSubmitting}
+                            />
                         </div>
 
                         <div className="modal-field">
                             <label>organization *</label>
-                            <select
+                            <PaginatedSelect
                                 value={organizationId}
-                                onChange={(e) => setOrganizationId(e.target.value)}
-                                required
-                            >
-                                <option value="">select organization</option>
-                                {organizationsList.map((org) => (
-                                    <option key={org.id} value={org.id}>
-                                        #{org.id} ({org.type || 'NO_TYPE'}, rating: {org.rating})
-                                    </option>
-                                ))}
-                            </select>
+                                onChange={setOrganizationId}
+                                fetchPage={fetchOrganizationsPage}
+                                fetchById={organizationApi.getById}
+                                formatOption={(org) => `#${org.id} (${org.type || 'NO_TYPE'}, turnover: ${org.annualTurnover})`}
+                                placeholder="select organization"
+                                autoSelectFirst={!isEditMode}
+                                disabled={isSubmitting}
+                            />
                         </div>
 
                         <div className="modal-field">
                             <label>person *</label>
-                            <select
+                            <PaginatedSelect
                                 value={personId}
-                                onChange={(e) => setPersonId(e.target.value)}
-                                required
-                            >
-                                <option value="">select person</option>
-                                {personsList.map((p) => (
-                                    <option key={p.id} value={p.id}>
-                                        #{p.id} (passport: {p.passportId})
-                                    </option>
-                                ))}
-                            </select>
+                                onChange={setPersonId}
+                                fetchPage={fetchPersonsPage}
+                                fetchById={personApi.getById}
+                                formatOption={(p) => `#${p.id} (passport: ${p.passportId})`}
+                                placeholder="select person"
+                                autoSelectFirst={!isEditMode}
+                                disabled={isSubmitting}
+                            />
                         </div>
 
                         <div className="modal-field">
                             <label>status *</label>
-                            <select
+                            <CustomSelect
                                 value={status}
-                                onChange={(e) => setStatus(e.target.value)}
-                                required
-                            >
-                                {statusesList.map((st) => (
-                                    <option key={st} value={st}>
-                                        {st}
-                                    </option>
-                                ))}
-                            </select>
+                                onChange={setStatus}
+                                options={statusesList}
+                                placeholder="select status"
+                                disabled={isSubmitting}
+                            />
                         </div>
 
                         <div className="modal-field">
                             <label>position (optional)</label>
-                            <select
+                            <CustomSelect
                                 value={position}
-                                onChange={(e) => setPosition(e.target.value)}
-                            >
-                                <option value="">(none)</option>
-                                {positionsList.map((pos) => (
-                                    <option key={pos} value={pos}>
-                                        {pos}
-                                    </option>
-                                ))}
-                            </select>
+                                onChange={setPosition}
+                                options={positionsList}
+                                allowEmpty={true}
+                                emptyLabel="(none)"
+                                disabled={isSubmitting}
+                            />
                         </div>
                     </div>
 

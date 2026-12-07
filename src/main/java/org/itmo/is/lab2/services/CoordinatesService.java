@@ -36,6 +36,7 @@ public class CoordinatesService {
         EntityManager em = entityManagerFactory.createEntityManager();
         try {
             em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE").executeUpdate();
 
             if (coordinatesRepository.existsByXAndY(em, coordinates.getX(), coordinates.getY())) {
                 throw new IllegalArgumentException("coordinates with x=" + coordinates.getX() + " and y=" + coordinates.getY() + " already exist");
@@ -46,7 +47,7 @@ public class CoordinatesService {
 
             UpdateWebSocketEndpoint.broadcast("COORDINATES");
             return newCoordinates;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }
@@ -55,11 +56,12 @@ public class CoordinatesService {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }
-            throw new RuntimeException("cannot create coordinates", e);
+            throw new RuntimeException("failed to create coordinates", e);
         } finally {
             em.close();
         }
     }
+
 
     public void validateCoordinates(Coordinates coordinates) {
         if (coordinates == null) {
@@ -79,27 +81,6 @@ public class CoordinatesService {
     public List<Coordinates> getAllCoordinates(int offset, int limit) {
         try (EntityManager em = entityManagerFactory.createEntityManager()) {
             return coordinatesRepository.findAll(em, offset, limit);
-        }
-    }
-
-    public DeleteResult deleteCoordinates(Integer id) {
-        EntityManager em = entityManagerFactory.createEntityManager();
-        try {
-            em.getTransaction().begin();
-            DeleteResult result = deleteCoordinatesInTx(em, id);
-            em.getTransaction().commit();
-
-            if (result == DeleteResult.DELETED) {
-                UpdateWebSocketEndpoint.broadcast("COORDINATES");
-            }
-            return result;
-        } catch (Exception e) {
-            if (em.getTransaction().isActive()) {
-                em.getTransaction().rollback();
-            }
-            throw new RuntimeException("cannot delete coordinates with id=" + id, e);
-        } finally {
-            em.close();
         }
     }
 
@@ -134,11 +115,40 @@ public class CoordinatesService {
         }
     }
 
+    public DeleteResult deleteCoordinates(Integer id) {
+        EntityManager em = entityManagerFactory.createEntityManager();
+        try {
+            em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE").executeUpdate();
+
+            DeleteResult result = deleteCoordinatesInTx(em, id);
+            em.getTransaction().commit();
+
+            if (result == DeleteResult.DELETED) {
+                UpdateWebSocketEndpoint.broadcast("COORDINATES");
+            }
+            return result;
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            throw e;
+        } catch (Exception e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            throw new RuntimeException("cannot delete coordinates with id=" + id, e);
+        } finally {
+            em.close();
+        }
+    }
+
     public DeleteResult reassignAndDelete(Integer coordinatesId, List<DependencyReferenceDto> updates) {
         EntityManager em = entityManagerFactory.createEntityManager();
         boolean workersUpdated = false;
         try {
             em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE").executeUpdate();
 
             if (updates != null && !updates.isEmpty()) {
                 for (DependencyReferenceDto item : updates) {
@@ -157,17 +167,20 @@ public class CoordinatesService {
             }
 
             DeleteResult result = deleteCoordinatesInTx(em, coordinatesId);
+            if (result != DeleteResult.DELETED) {
+                em.getTransaction().rollback();
+                return result;
+            }
+
             em.getTransaction().commit();
 
             if (workersUpdated) {
                 UpdateWebSocketEndpoint.broadcast("WORKER");
             }
-            if (result == DeleteResult.DELETED) {
-                UpdateWebSocketEndpoint.broadcast("COORDINATES");
-            }
+            UpdateWebSocketEndpoint.broadcast("COORDINATES");
 
-            return result;
-        } catch (IllegalArgumentException e) {
+            return DeleteResult.DELETED;
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }

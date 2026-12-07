@@ -11,8 +11,14 @@ function useDropdownPosition(isOpen, triggerRef) {
     const updatePosition = useCallback(() => {
         if (!triggerRef.current) return;
         const rect = triggerRef.current.getBoundingClientRect();
+        const dropdownHeight = 160;
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const openUpward = spaceBelow < dropdownHeight + 16 && rect.top > spaceBelow;
+
         setCoords({
-            top: rect.bottom + 6,
+            top: openUpward
+                ? Math.max(8, rect.top - dropdownHeight - 6)
+                : rect.bottom + 6,
             left: rect.left,
             width: rect.width,
         });

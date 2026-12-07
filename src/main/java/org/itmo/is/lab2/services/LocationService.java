@@ -86,27 +86,6 @@ public class LocationService {
         }
     }
 
-    public DeleteResult deleteLocation(Integer id) {
-        EntityManager em = entityManagerFactory.createEntityManager();
-        try {
-            em.getTransaction().begin();
-            DeleteResult result = deleteLocationInTx(em, id);
-            em.getTransaction().commit();
-
-            if (result == DeleteResult.DELETED) {
-                UpdateWebSocketEndpoint.broadcast("LOCATION");
-            }
-            return result;
-        } catch (Exception e) {
-            if (em.getTransaction().isActive()) {
-                em.getTransaction().rollback();
-            }
-            throw new RuntimeException("cannot delete location with id=" + id, e);
-        } finally {
-            em.close();
-        }
-    }
-
     private DeleteResult deleteLocationInTx(EntityManager em, Integer id) {
         long addressesCount = addressRepository.countByLocationId(em, id);
         long personsCount = personRepository.countByLocationId(em, id);
@@ -145,12 +124,41 @@ public class LocationService {
         }
     }
 
+    public DeleteResult deleteLocation(Integer id) {
+        EntityManager em = entityManagerFactory.createEntityManager();
+        try {
+            em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE").executeUpdate();
+
+            DeleteResult result = deleteLocationInTx(em, id);
+            em.getTransaction().commit();
+
+            if (result == DeleteResult.DELETED) {
+                UpdateWebSocketEndpoint.broadcast("LOCATION");
+            }
+            return result;
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            throw e;
+        } catch (Exception e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            throw new RuntimeException("cannot delete location with id=" + id, e);
+        } finally {
+            em.close();
+        }
+    }
+
     public DeleteResult reassignAndDelete(Integer locationId, List<DependencyReferenceDto> updates) {
         EntityManager em = entityManagerFactory.createEntityManager();
         boolean addressesUpdated = false;
         boolean personsUpdated = false;
         try {
             em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE").executeUpdate();
 
             if (updates != null && !updates.isEmpty()) {
                 for (DependencyReferenceDto item : updates) {
@@ -172,6 +180,11 @@ public class LocationService {
             }
 
             DeleteResult result = deleteLocationInTx(em, locationId);
+            if (result != DeleteResult.DELETED) {
+                em.getTransaction().rollback();
+                return result;
+            }
+
             em.getTransaction().commit();
 
             if (addressesUpdated) {
@@ -180,12 +193,10 @@ public class LocationService {
             if (personsUpdated) {
                 UpdateWebSocketEndpoint.broadcast("PERSON");
             }
-            if (result == DeleteResult.DELETED) {
-                UpdateWebSocketEndpoint.broadcast("LOCATION");
-            }
+            UpdateWebSocketEndpoint.broadcast("LOCATION");
 
-            return result;
-        } catch (IllegalArgumentException e) {
+            return DeleteResult.DELETED;
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }

@@ -53,7 +53,7 @@
 
 .paginated-select-dropdown {
     position: fixed;
-    max-height: 230px;
+    max-height: 155px;
     overflow-y: auto;
     background: rgba(24, 12, 22, 0.98);
     border: 2px solid var(--pink-main);
@@ -80,7 +80,7 @@
 }
 
 .paginated-select-option {
-    padding: 9px 12px;
+    padding: 8px 12px;
     border-radius: 8px;
     font-size: 15px;
     color: var(--text-main);
@@ -100,7 +100,7 @@
 }
 
 .paginated-select-status {
-    padding: 10px 12px;
+    padding: 8px 12px;
     text-align: center;
     font-size: 14px;
     color: var(--pink-light);

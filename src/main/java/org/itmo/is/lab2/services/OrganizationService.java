@@ -47,6 +47,7 @@ public class OrganizationService {
         EntityManager em = entityManagerFactory.createEntityManager();
         try {
             em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ").executeUpdate();
 
             Address officialAddress = null;
             if (dto.getOfficialAddressId() != null) {
@@ -72,7 +73,7 @@ public class OrganizationService {
 
             UpdateWebSocketEndpoint.broadcast("ORGANIZATION");
             return newOrganization;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }
@@ -93,6 +94,7 @@ public class OrganizationService {
         EntityManager em = entityManagerFactory.createEntityManager();
         try {
             em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ").executeUpdate();
 
             Organization existing = organizationRepository.findById(em, dto.getId())
                     .orElseThrow(() -> new IllegalArgumentException("organization with id=" + dto.getId() + " not found"));
@@ -119,7 +121,7 @@ public class OrganizationService {
 
             UpdateWebSocketEndpoint.broadcast("ORGANIZATION");
             return updatedOrganization;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }
@@ -224,27 +226,6 @@ public class OrganizationService {
         }
     }
 
-    public DeleteResult deleteOrganization(Integer id) {
-        EntityManager em = entityManagerFactory.createEntityManager();
-        try {
-            em.getTransaction().begin();
-            DeleteResult result = deleteOrganizationInTx(em, id);
-            em.getTransaction().commit();
-
-            if (result == DeleteResult.DELETED) {
-                UpdateWebSocketEndpoint.broadcast("ORGANIZATION");
-            }
-            return result;
-        } catch (Exception e) {
-            if (em.getTransaction().isActive()) {
-                em.getTransaction().rollback();
-            }
-            throw new RuntimeException("cannot delete organization with id=" + id, e);
-        } finally {
-            em.close();
-        }
-    }
-
     private DeleteResult deleteOrganizationInTx(EntityManager em, Integer id) {
         long workersCount = workerRepository.countByOrganizationId(em, id);
         if (workersCount > 0) {
@@ -310,11 +291,40 @@ public class OrganizationService {
         }
     }
 
+    public DeleteResult deleteOrganization(Integer id) {
+        EntityManager em = entityManagerFactory.createEntityManager();
+        try {
+            em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE").executeUpdate();
+
+            DeleteResult result = deleteOrganizationInTx(em, id);
+            em.getTransaction().commit();
+
+            if (result == DeleteResult.DELETED) {
+                UpdateWebSocketEndpoint.broadcast("ORGANIZATION");
+            }
+            return result;
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            throw e;
+        } catch (Exception e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            throw new RuntimeException("cannot delete organization with id=" + id, e);
+        } finally {
+            em.close();
+        }
+    }
+
     public DeleteResult reassignAndDelete(Integer organizationId, List<DependencyReferenceDto> updates) {
         EntityManager em = entityManagerFactory.createEntityManager();
         boolean workersUpdated = false;
         try {
             em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE").executeUpdate();
 
             if (updates != null && !updates.isEmpty()) {
                 for (DependencyReferenceDto item : updates) {
@@ -330,17 +340,20 @@ public class OrganizationService {
             }
 
             DeleteResult result = deleteOrganizationInTx(em, organizationId);
+            if (result != DeleteResult.DELETED) {
+                em.getTransaction().rollback();
+                return result;
+            }
+
             em.getTransaction().commit();
 
             if (workersUpdated) {
                 UpdateWebSocketEndpoint.broadcast("WORKER");
             }
-            if (result == DeleteResult.DELETED) {
-                UpdateWebSocketEndpoint.broadcast("ORGANIZATION");
-            }
+            UpdateWebSocketEndpoint.broadcast("ORGANIZATION");
 
-            return result;
-        } catch (IllegalArgumentException e) {
+            return DeleteResult.DELETED;
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }

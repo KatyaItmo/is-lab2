@@ -137,6 +137,7 @@ public class WorkerService {
         EntityManager em = entityManagerFactory.createEntityManager();
         try {
             em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ").executeUpdate();
 
             Worker worker = workerRepository.findById(em, id)
                     .orElseThrow(() -> new IllegalArgumentException("worker with id=" + id + " not found"));
@@ -156,7 +157,7 @@ public class WorkerService {
             em.getTransaction().commit();
             UpdateWebSocketEndpoint.broadcast("WORKER");
             return updated;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }
@@ -177,6 +178,7 @@ public class WorkerService {
         EntityManager em = entityManagerFactory.createEntityManager();
         try {
             em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ").executeUpdate();
 
             Organization organization = organizationRepository.findById(em, dto.getOrganizationId())
                     .orElseThrow(() -> new IllegalArgumentException("organization with id=" + dto.getOrganizationId() + " not found"));
@@ -209,7 +211,7 @@ public class WorkerService {
             UpdateWebSocketEndpoint.broadcast("ORGANIZATION");
 
             return created;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }
@@ -230,6 +232,7 @@ public class WorkerService {
         EntityManager em = entityManagerFactory.createEntityManager();
         try {
             em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ").executeUpdate();
 
             Worker existingWorker = workerRepository.findById(em, dto.getId())
                     .orElseThrow(() -> new IllegalArgumentException("worker with id=" + dto.getId() + " not found"));
@@ -276,7 +279,7 @@ public class WorkerService {
             UpdateWebSocketEndpoint.broadcast("ORGANIZATION");
 
             return updated;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }
@@ -372,6 +375,7 @@ public class WorkerService {
         EntityManager em = entityManagerFactory.createEntityManager();
         try {
             em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ").executeUpdate();
 
             Optional<Worker> workerOpt = workerRepository.findById(em, id);
             if (workerOpt.isEmpty()) {
@@ -381,19 +385,26 @@ public class WorkerService {
 
             Organization organization = workerOpt.get().getOrganization();
             boolean deleted = workerRepository.deleteById(em, id);
+            if (!deleted) {
+                em.getTransaction().rollback();
+                return DeleteResult.NOT_FOUND;
+            }
 
-            if (deleted && organization != null) {
+            if (organization != null) {
                 organizationService.decrementEmployeesCount(em, organization);
             }
 
             em.getTransaction().commit();
 
-            if (deleted) {
-                UpdateWebSocketEndpoint.broadcast("WORKER");
-                UpdateWebSocketEndpoint.broadcast("ORGANIZATION");
-            }
+            UpdateWebSocketEndpoint.broadcast("WORKER");
+            UpdateWebSocketEndpoint.broadcast("ORGANIZATION");
 
-            return deleted ? DeleteResult.DELETED : DeleteResult.NOT_FOUND;
+            return DeleteResult.DELETED;
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            throw e;
         } catch (Exception e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
@@ -408,6 +419,7 @@ public class WorkerService {
         EntityManager em = entityManagerFactory.createEntityManager();
         try {
             em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ").executeUpdate();
 
             Worker worker = workerRepository.findById(em, id)
                     .orElseThrow(() -> new IllegalArgumentException("worker with id=" + id + " not found"));
@@ -434,7 +446,7 @@ public class WorkerService {
             UpdateWebSocketEndpoint.broadcast("ORGANIZATION");
 
             return updated;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }

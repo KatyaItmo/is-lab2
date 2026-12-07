@@ -50,10 +50,11 @@ public class PersonService {
         EntityManager em = entityManagerFactory.createEntityManager();
         try {
             em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE").executeUpdate();
 
             String passportId = dto.getPassportId().trim();
             if (personRepository.existsByPassportID(em, passportId)) {
-                throw new IllegalArgumentException("person with passport ID='" + passportId + "' already exists");
+                throw new IllegalArgumentException("person with passportID='" + passportId + "' already exists");
             }
 
             Location location = locationRepository.findById(em, dto.getLocationId())
@@ -75,7 +76,7 @@ public class PersonService {
 
             UpdateWebSocketEndpoint.broadcast("PERSON");
             return newPerson;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }
@@ -84,7 +85,7 @@ public class PersonService {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }
-            throw new RuntimeException("cannot create person", e);
+            throw new RuntimeException("failed to create person", e);
         } finally {
             em.close();
         }
@@ -96,13 +97,14 @@ public class PersonService {
         EntityManager em = entityManagerFactory.createEntityManager();
         try {
             em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE").executeUpdate();
 
             Person existing = personRepository.findById(em, dto.getId())
                     .orElseThrow(() -> new IllegalArgumentException("person with id=" + dto.getId() + " not found"));
 
             String passportId = dto.getPassportId().trim();
             if (personRepository.existsByPassportIDAndIdNot(em, passportId, dto.getId())) {
-                throw new IllegalArgumentException("person with passport ID='" + passportId + "' already exists");
+                throw new IllegalArgumentException("person with passportID='" + passportId + "' already exists");
             }
 
             Location location = locationRepository.findById(em, dto.getLocationId())
@@ -123,7 +125,7 @@ public class PersonService {
 
             UpdateWebSocketEndpoint.broadcast("PERSON");
             return updatedPerson;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }
@@ -132,7 +134,7 @@ public class PersonService {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }
-            throw new RuntimeException("cannot update person", e);
+            throw new RuntimeException("failed to update person", e);
         } finally {
             em.close();
         }
@@ -215,27 +217,6 @@ public class PersonService {
         }
     }
 
-    public DeleteResult deletePerson(Integer id) {
-        EntityManager em = entityManagerFactory.createEntityManager();
-        try {
-            em.getTransaction().begin();
-            DeleteResult result = deletePersonInTx(em, id);
-            em.getTransaction().commit();
-
-            if (result == DeleteResult.DELETED) {
-                UpdateWebSocketEndpoint.broadcast("PERSON");
-            }
-            return result;
-        } catch (Exception e) {
-            if (em.getTransaction().isActive()) {
-                em.getTransaction().rollback();
-            }
-            throw new RuntimeException("cannot delete person with id=" + id, e);
-        } finally {
-            em.close();
-        }
-    }
-
     private DeleteResult deletePersonInTx(EntityManager em, Integer id) {
         long workersCount = workerRepository.countByPersonId(em, id);
         if (workersCount > 0) {
@@ -288,11 +269,40 @@ public class PersonService {
         }
     }
 
+    public DeleteResult deletePerson(Integer id) {
+        EntityManager em = entityManagerFactory.createEntityManager();
+        try {
+            em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE").executeUpdate();
+
+            DeleteResult result = deletePersonInTx(em, id);
+            em.getTransaction().commit();
+
+            if (result == DeleteResult.DELETED) {
+                UpdateWebSocketEndpoint.broadcast("PERSON");
+            }
+            return result;
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            throw e;
+        } catch (Exception e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            throw new RuntimeException("cannot delete person with id=" + id, e);
+        } finally {
+            em.close();
+        }
+    }
+
     public DeleteResult reassignAndDelete(Integer personId, List<DependencyReferenceDto> updates) {
         EntityManager em = entityManagerFactory.createEntityManager();
         boolean workersUpdated = false;
         try {
             em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE").executeUpdate();
 
             if (updates != null && !updates.isEmpty()) {
                 for (DependencyReferenceDto item : updates) {
@@ -311,17 +321,20 @@ public class PersonService {
             }
 
             DeleteResult result = deletePersonInTx(em, personId);
+            if (result != DeleteResult.DELETED) {
+                em.getTransaction().rollback();
+                return result;
+            }
+
             em.getTransaction().commit();
 
             if (workersUpdated) {
                 UpdateWebSocketEndpoint.broadcast("WORKER");
             }
-            if (result == DeleteResult.DELETED) {
-                UpdateWebSocketEndpoint.broadcast("PERSON");
-            }
+            UpdateWebSocketEndpoint.broadcast("PERSON");
 
-            return result;
-        } catch (IllegalArgumentException e) {
+            return DeleteResult.DELETED;
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }

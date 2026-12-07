@@ -109,6 +109,7 @@ public class ImportService {
 
         try {
             em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE").executeUpdate();
 
             User initiator = userRepository.findById(em, userId)
                     .orElseThrow(() -> new IllegalArgumentException("user with id=" + userId + " not found"));
@@ -165,7 +166,7 @@ public class ImportService {
                     savedHistory.getAddedCount(),
                     savedHistory.getCreatedAt().toOffsetDateTime()
             );
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }

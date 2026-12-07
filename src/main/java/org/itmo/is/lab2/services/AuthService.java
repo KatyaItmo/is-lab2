@@ -65,6 +65,7 @@ public class AuthService {
         EntityManager em = entityManagerFactory.createEntityManager();
         try {
             em.getTransaction().begin();
+            em.createNativeQuery("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE").executeUpdate();
 
             if (userRepository.existsByUsername(em, cleanUsername)) {
                 throw new IllegalArgumentException("username " + cleanUsername + " is already taken");
@@ -79,7 +80,7 @@ public class AuthService {
             String token = createSession(created);
             UserDto.UserInfo userInfo = new UserDto.UserInfo(created.getId(), created.getUsername(), created.getRole());
             return new AuthResult(token, userInfo);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | jakarta.persistence.PersistenceException e) {
             if (em.getTransaction().isActive()) {
                 em.getTransaction().rollback();
             }

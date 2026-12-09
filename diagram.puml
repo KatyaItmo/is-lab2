@@ -1,0 +1,766 @@
+@startuml
+class org.itmo.is.lab2.repositories.AddressRepository {
++ Address insert(EntityManager,Address)
++ Address update(EntityManager,Address)
++ List<Address> findAll(EntityManager)
++ List<Address> findAll(EntityManager,int,int)
++ Optional<Address> findById(EntityManager,Integer)
++ List<Address> findAllByIds(EntityManager,Collection<Integer>)
++ boolean deleteById(EntityManager,Integer)
++ long countByLocationId(EntityManager,Integer)
++ List<Integer> findIdsByLocationId(EntityManager,Integer)
++ List<Address> findAllExceptId(EntityManager,Integer)
++ List<Address> findAllExceptId(EntityManager,Integer,int,int)
++ void insertAll(EntityManager,List<Address>)
++ long countAll(EntityManager)
+}
+
+class org.itmo.is.lab2.entities.dtos.WorkerDto {
+- Integer id
+- String name
+- Integer coordinatesId
+- OffsetDateTime creationTime
+- Integer organizationId
+- int salary
+- float rating
+- OffsetDateTime startDate
+- Position position
+- Status status
+- Integer personId
+}
+
+class org.itmo.is.lab2.services.AddressService {
+- EntityManagerFactory entityManagerFactory
+- AddressRepository addressRepository
+- LocationRepository locationRepository
+- OrganizationRepository organizationRepository
+- OrganizationService organizationService
++ Address createAddress(AddressDto)
++ Address updateAddress(AddressDto)
++ void validateAddressDto(AddressDto,boolean)
++ void validateAddress(Address)
++ List<AddressDto> getAllAddresses()
++ List<AddressDto> getAllAddresses(int,int)
+- DeleteResult deleteAddressInTx(EntityManager,Integer)
++ void updateAddressLocation(EntityManager,Integer,Integer)
++ List<DependencyReferenceDto> getDependencies(Integer)
++ List<AddressDto> getAllAddressesExceptId(Integer)
++ List<AddressDto> getAllAddressesExceptId(Integer,int,int)
++ DeleteResult deleteAddress(Integer)
++ DeleteResult reassignAndDelete(Integer,List<DependencyReferenceDto>)
+- AddressDto toDto(Address)
++ long countAllAddresses()
+}
+
+
+class org.itmo.is.lab2.websockets.UpdateWebSocketEndpoint {
+- {static} Set<Session> SESSIONS
++ void onOpen(Session)
++ void onClose(Session)
++ void onError(Session,Throwable)
++ {static} void broadcast(String)
+}
+
+
+class org.itmo.is.lab2.entities.Location {
+- Integer id
+- Long x
+- Integer y
+- Integer z
+}
+
+class org.itmo.is.lab2.entities.Organization {
+- Integer id
+- Address officialAddress
+- long annualTurnover
+- Integer employeesCount
+- Long rating
+- OrganizationType type
+- Address postalAddress
+}
+
+class org.itmo.is.lab2.controllers.AddressController {
+- AddressService addressService
++ Response createAddress(AddressDto)
++ Response getAllAddresses(Integer,Integer)
++ Response deleteAddress(Integer)
++ Response updateAddress(AddressDto)
++ Response getAddressDependencies(Integer)
++ Response getAllAddressesExcept(Integer,Integer,Integer)
++ Response reassignAndDeleteAddress(Integer,List<DependencyReferenceDto>)
+}
+
+
+class org.itmo.is.lab2.configs.CorsFilter {
++ void filter(ContainerRequestContext)
++ void filter(ContainerRequestContext,ContainerResponseContext)
+}
+
+class org.itmo.is.lab2.entities.dtos.ImportHistoryDto {
+- Integer id
+- ImportStatus status
+- String username
+- Integer addedCount
+- OffsetDateTime createdAt
+}
+
+class org.itmo.is.lab2.controllers.EnumController {
++ Response getColors()
++ Response getCountries()
++ Response getTypes()
++ Response getPositions()
++ Response getStatuses()
++ Response getRoles()
+}
+
+class org.itmo.is.lab2.repositories.WorkerRepository {
++ Worker insert(EntityManager,Worker)
++ void insertAll(EntityManager,List<Worker>)
++ Worker update(EntityManager,Worker)
++ List<Worker> findAll(EntityManager,String,boolean,int,int)
++ long countAll(EntityManager,String)
++ Optional<Worker> findById(EntityManager,Integer)
++ boolean deleteById(EntityManager,Integer)
++ double getAverageRating(EntityManager)
++ long countByStatusLessThan(EntityManager,Status)
++ List<org.itmo.is.lab2.entities.enums.Status> findDistinctStatuses(EntityManager)
++ long countByCoordinatesId(EntityManager,Integer)
++ long countByOrganizationId(EntityManager,Integer)
++ long countByPersonId(EntityManager,Integer)
++ List<Integer> findIdsByCoordinatesId(EntityManager,Integer)
++ List<Integer> findIdsByOrganizationId(EntityManager,Integer)
++ List<Integer> findIdsByPersonId(EntityManager,Integer)
+}
+
+class org.itmo.is.lab2.entities.Person {
+- Integer id
+- Color eyeColor
+- Color hairColor
+- Location location
+- ZonedDateTime birthday
+- Integer height
+- String passportID
+- Country nationality
+}
+
+enum org.itmo.is.lab2.entities.enums.OrganizationType {
++  COMMERCIAL
++  GOVERNMENT
++  TRUST
++  OPEN_JOINT_STOCK_COMPANY
+}
+
+enum org.itmo.is.lab2.entities.enums.Color {
++  GREEN
++  BLUE
++  YELLOW
++  ORANGE
++  BROWN
+}
+
+class org.itmo.is.lab2.services.PersonService {
++ {static} int MIN_AGE_YEARS
++ {static} int MAX_AGE_YEARS
++ {static} int MIN_HEIGHT
++ {static} int MAX_HEIGHT
+- {static} Pattern PASSPORT_PATTERN
+- EntityManagerFactory entityManagerFactory
+- PersonRepository personRepository
+- LocationRepository locationRepository
+- WorkerRepository workerRepository
+- WorkerService workerService
++ Person createPerson(PersonDto.Full)
++ Person updatePerson(PersonDto.Full)
++ void validatePersonDto(PersonDto.Full,boolean)
++ void validatePerson(Person)
++ List<PersonDto.Short> getAllPersons()
++ List<PersonDto.Short> getAllPersons(int,int)
++ PersonDto.Full getPersonById(Integer)
+- DeleteResult deletePersonInTx(EntityManager,Integer)
++ void updatePersonLocation(EntityManager,Integer,Integer)
++ List<DependencyReferenceDto> getDependencies(Integer)
++ List<PersonDto.Short> getAllPersonsExceptId(Integer)
++ List<PersonDto.Short> getAllPersonsExceptId(Integer,int,int)
++ DeleteResult deletePerson(Integer)
++ DeleteResult reassignAndDelete(Integer,List<DependencyReferenceDto>)
+- PersonDto.Short toShortDto(Person)
+- PersonDto.Full toFullDto(Person)
++ List<PersonDto.Full> getAllPersonsFull()
++ List<PersonDto.Full> getAllPersonsFull(int,int)
++ long countAllPersons()
+}
+
+
+class org.itmo.is.lab2.controllers.ImportController {
+- ImportService importService
+- AuthService authService
++ Response importCsv(EntityPart,String)
++ Response getImportHistory(int,int,String)
+- AuthService.SessionInfo resolveSession(String)
+}
+
+
+class org.itmo.is.lab2.exceptions.ConstraintViolationExceptionMapper {
++ Response toResponse(ConstraintViolationException)
+}
+
+class org.itmo.is.lab2.entities.ImportHistory {
+- Integer id
+- ImportStatus status
+- User user
+- Integer addedCount
+- ZonedDateTime createdAt
+}
+
+class org.itmo.is.lab2.services.OrganizationService {
++ {static} long MIN_TURNOVER
++ {static} long MAX_TURNOVER
++ {static} long MIN_RATING
++ {static} long MAX_RATING
+- EntityManagerFactory entityManagerFactory
+- OrganizationRepository organizationRepository
+- AddressRepository addressRepository
+- WorkerRepository workerRepository
+- WorkerService workerService
++ Organization createOrganization(OrganizationDto.Full)
++ Organization updateOrganization(OrganizationDto.Full)
++ void validateOrganizationDto(OrganizationDto.Full,boolean)
++ void validateOrganization(Organization)
++ void incrementEmployeesCount(EntityManager,Organization)
++ void decrementEmployeesCount(EntityManager,Organization)
++ List<OrganizationDto.Short> getAllOrganizations()
++ List<OrganizationDto.Short> getAllOrganizations(int,int)
++ OrganizationDto.Full getOrganizationById(Integer)
++ double getAverageRating()
+- DeleteResult deleteOrganizationInTx(EntityManager,Integer)
++ void updateOrganizationOfficialAddress(EntityManager,Integer,Integer)
++ void updateOrganizationPostalAddress(EntityManager,Integer,Integer)
++ List<DependencyReferenceDto> getDependencies(Integer)
++ List<OrganizationDto.Short> getAllOrganizationsExceptId(Integer)
++ List<OrganizationDto.Short> getAllOrganizationsExceptId(Integer,int,int)
++ DeleteResult deleteOrganization(Integer)
++ DeleteResult reassignAndDelete(Integer,List<DependencyReferenceDto>)
+- OrganizationDto.Short toShortDto(Organization)
+- OrganizationDto.Full toFullDto(Organization)
++ List<OrganizationDto.Full> getAllOrganizationsFull()
++ List<OrganizationDto.Full> getAllOrganizationsFull(int,int)
++ long countAllOrganizations()
+}
+
+
+class org.itmo.is.lab2.services.WorkerService {
++ {static} int MIN_SALARY
++ {static} int MAX_SALARY
++ {static} float MAX_RATING
+- EntityManagerFactory entityManagerFactory
+- WorkerRepository workerRepository
+- CoordinatesRepository coordinatesRepository
+- OrganizationRepository organizationRepository
+- PersonRepository personRepository
+- OrganizationService organizationService
++ Worker getWorkerById(Integer)
++ List<WorkerDto> getWorkers(String,String,int,int)
++ long countFilteredWorkers(String)
++ double getAverageRating()
++ long countByStatusLessThan(Status)
++ List<Status> getDistinctStatuses()
++ Worker indexSalary(Integer,int)
++ Worker createWorker(WorkerDto)
++ Worker updateWorker(WorkerDto)
++ void validateWorkerDto(WorkerDto,boolean)
++ void validateWorker(Worker,boolean)
++ DeleteResult deleteWorker(Integer)
++ Worker fireWorker(Integer)
++ void updateWorkerCoordinates(EntityManager,Integer,Integer)
++ void updateWorkerOrganization(EntityManager,Integer,Integer)
++ void updateWorkerPerson(EntityManager,Integer,Integer)
+}
+
+
+enum org.itmo.is.lab2.entities.enums.Country {
++  FRANCE
++  SPAIN
++  ITALY
++  NORTH_KOREA
+}
+
+class org.itmo.is.lab2.repositories.UserRepository {
++ User insert(EntityManager,User)
++ Optional<User> findById(EntityManager,Integer)
++ Optional<User> findByUsername(EntityManager,String)
++ boolean existsByUsername(EntityManager,String)
++ List<User> findAllByIds(EntityManager,java.util.Collection<Integer>)
+}
+
+class org.itmo.is.lab2.entities.dtos.OrganizationDto {
+}
+class org.itmo.is.lab2.entities.dtos.OrganizationDto$Short {
+- Integer id
+- OrganizationType type
+- long annualTurnover
+}
+
+class org.itmo.is.lab2.entities.dtos.OrganizationDto$Full {
+- Integer id
+- Integer officialAddressId
+- long annualTurnover
+- Integer employeesCount
+- Long rating
+- OrganizationType type
+- Integer postalAddressId
+}
+
+class org.itmo.is.lab2.services.AuthService {
+- {static} Duration SESSION_TTL
+- {static} String PEPPER
+- SecureRandom secureRandom
+- Map<String,SessionInfo> activeSessions
+- {static} String ADMIN_SECRET_CODE
+- EntityManagerFactory entityManagerFactory
+- UserRepository userRepository
++ AuthResult register(UserDto.RegisterRequest)
++ AuthResult login(UserDto.LoginRequest)
++ void logout(String)
++ boolean isTokenValid(String)
++ Optional<SessionInfo> getSessionInfo(String)
+- String createSession(User)
+- String createSaltedPasswordHash(String)
+- boolean verifyPassword(String,String)
+- String hashWithSaltAndPepper(String,String)
+}
+
+
+class org.itmo.is.lab2.services.AuthService$SessionInfo {
+- Integer userId
+- String username
+- Role role
+- Instant expiresAt
++ Instant expiresAt()
++ String username()
++ Integer userId()
++ Role role()
+}
+
+
+class org.itmo.is.lab2.services.AuthService$AuthResult {
+- String token
+- UserDto.UserInfo user
++ String token()
++ UserDto.UserInfo user()
+}
+
+
+class org.itmo.is.lab2.repositories.ImportHistoryRepository {
++ ImportHistory insert(EntityManager,ImportHistory)
++ List<ImportHistory> findAll(EntityManager,int,int)
++ long countAll(EntityManager)
++ List<ImportHistory> findAllByUserId(EntityManager,Integer,int,int)
++ long countAllByUserId(EntityManager,Integer)
+}
+
+class org.itmo.is.lab2.services.LocationService {
+- EntityManagerFactory entityManagerFactory
+- LocationRepository locationRepository
+- AddressRepository addressRepository
+- PersonRepository personRepository
+- AddressService addressService
+- PersonService personService
++ Location createLocation(Location)
++ void validateLocation(Location)
++ List<Location> getAllLocations()
++ List<Location> getAllLocations(int,int)
+- DeleteResult deleteLocationInTx(EntityManager,Integer)
++ List<DependencyReferenceDto> getDependencies(Integer)
++ List<Location> getAllLocationsExceptId(Integer)
++ List<Location> getAllLocationsExceptId(Integer,int,int)
++ DeleteResult deleteLocation(Integer)
++ DeleteResult reassignAndDelete(Integer,List<DependencyReferenceDto>)
++ long countAllLocations()
+}
+
+
+class org.itmo.is.lab2.controllers.WorkerController {
+- WorkerService workerService
++ Response createWorker(WorkerDto)
++ Response getWorkerById(Integer)
++ Response updateWorker(WorkerDto)
++ Response deleteWorker(Integer)
++ Response getWorkers(String,String,int,int)
++ Response getAverageRating()
++ Response countByStatusLessThan(Status)
++ Response getDistinctStatuses()
++ Response fireWorker(Integer)
++ Response indexSalary(Integer,Integer)
+}
+
+
+class org.itmo.is.lab2.RestApplication {
+}
+class org.itmo.is.lab2.repositories.OrganizationRepository {
++ Organization insert(EntityManager,Organization)
++ Organization update(EntityManager,Organization)
++ List<Organization> findAll(EntityManager)
++ List<Organization> findAll(EntityManager,int,int)
++ Optional<Organization> findById(EntityManager,Integer)
++ List<Organization> findAllByIds(EntityManager,Collection<Integer>)
++ boolean deleteById(EntityManager,Integer)
++ double getAverageRating(EntityManager)
++ long countByAddressId(EntityManager,Integer)
++ List<Integer> findIdsByOfficialAddressId(EntityManager,Integer)
++ List<Integer> findIdsByPostalAddressId(EntityManager,Integer)
++ List<Organization> findAllExceptId(EntityManager,Integer)
++ List<Organization> findAllExceptId(EntityManager,Integer,int,int)
++ void insertAll(EntityManager,List<Organization>)
++ long countAll(EntityManager)
+}
+
+class org.itmo.is.lab2.controllers.CoordinatesController {
+- CoordinatesService coordinatesService
++ Response createCoordinates(Coordinates)
++ Response getAllCoordinates(Integer,Integer)
++ Response deleteCoordinates(Integer)
++ Response getCoordinatesDependencies(Integer)
++ Response getAllCoordinatesExcept(Integer,Integer,Integer)
++ Response reassignAndDeleteCoordinates(Integer,List<DependencyReferenceDto>)
+}
+
+
+class org.itmo.is.lab2.services.ImportService {
+- {static} String[] EXPECTED_HEADERS
+- EntityManagerFactory entityManagerFactory
+- WorkerRepository workerRepository
+- CoordinatesRepository coordinatesRepository
+- PersonRepository personRepository
+- OrganizationRepository organizationRepository
+- AddressRepository addressRepository
+- LocationRepository locationRepository
+- UserRepository userRepository
+- ImportHistoryRepository importHistoryRepository
+- WorkerService workerService
+- CoordinatesService coordinatesService
+- PersonService personService
+- OrganizationService organizationService
+- AddressService addressService
+- LocationService locationService
++ ImportHistoryDto importWorkersFromCsv(InputStream,Integer)
++ List<ImportHistoryDto> getImportHistory(Integer,Role,int,int)
++ long countImportHistory(Integer,Role)
+- void validateHeaders(List<String>)
+- Worker parseAndResolveWorker(EntityManager,CSVRecord,long,List<Location>,List<Address>,List<Coordinates>,List<Person>,List<Organization>,List<Organization>,Set<String>,Set<CoordKey>)
+- Coordinates resolveCoordinates(EntityManager,CSVRecord,long,List<Coordinates>,Set<CoordKey>)
+- Person resolvePerson(EntityManager,CSVRecord,long,List<Location>,List<Person>,Set<String>)
+- Organization resolveOrganization(EntityManager,CSVRecord,long,List<Location>,List<Address>,List<Organization>)
+- Address resolveAddress(EntityManager,CSVRecord,String,boolean,long,List<Location>,List<Address>)
+- Location resolveLocation(EntityManager,CSVRecord,String,boolean,long,List<Location>)
+- ImportHistory saveHistoryRecord(Integer,ImportStatus,Integer)
+- void broadcastImportedEntities(List<Location>,List<Address>,List<Coordinates>,List<Person>,List<Organization>,List<Worker>)
+- String getRaw(CSVRecord,String)
+- boolean hasAnyNonBlank(CSVRecord,String)
+- String getRequiredString(CSVRecord,String,long)
+- Integer parseOptionalInt(CSVRecord,String,long)
+- int parseRequiredInt(CSVRecord,String,long)
+- Long parseRequiredLong(CSVRecord,String,long)
+- Double parseRequiredDouble(CSVRecord,long)
+- float parseRequiredFloat(CSVRecord,long)
+- ZonedDateTime parseRequiredDateTime(CSVRecord,String,long)
+- E parseOptionalEnum(CSVRecord,String,Class<E>,long)
+- E parseRequiredEnum(CSVRecord,String,Class<E>,long)
+}
+
+
+class org.itmo.is.lab2.services.ImportService$CoordKey {
+- Double x
+- int y
++ int y()
++ Double x()
+}
+
+
+class org.itmo.is.lab2.controllers.OrganizationController {
+- OrganizationService organizationService
++ Response createOrganization(OrganizationDto.Full)
++ Response getAllOrganizations(boolean,Integer,Integer)
++ Response deleteOrganization(Integer)
++ Response updateOrganization(OrganizationDto.Full)
++ Response getAverageRating()
++ Response getOrganizationById(Integer)
++ Response getOrganizationDependencies(Integer)
++ Response getAllOrganizationsExcept(Integer,Integer,Integer)
++ Response reassignAndDeleteOrganization(Integer,List<DependencyReferenceDto>)
+}
+
+
+class org.itmo.is.lab2.repositories.PersonRepository {
++ Person insert(EntityManager,Person)
++ void insertAll(EntityManager,List<Person>)
++ Person update(EntityManager,Person)
++ List<Person> findAll(EntityManager)
++ List<Person> findAll(EntityManager,int,int)
++ Optional<Person> findById(EntityManager,Integer)
++ List<Person> findAllByIds(EntityManager,Collection<Integer>)
++ boolean deleteById(EntityManager,Integer)
++ long countByLocationId(EntityManager,Integer)
++ List<Integer> findIdsByLocationId(EntityManager,Integer)
++ List<Person> findAllExceptId(EntityManager,Integer)
++ List<Person> findAllExceptId(EntityManager,Integer,int,int)
++ boolean existsByPassportID(EntityManager,String)
++ boolean existsByPassportIDAndIdNot(EntityManager,String,Integer)
++ long countAll(EntityManager)
+}
+
+class org.itmo.is.lab2.controllers.AuthController {
+- AuthService authService
++ Response register(UserDto.RegisterRequest)
++ Response login(UserDto.LoginRequest)
++ Response logout(String)
+- String extractBearerToken(String)
+}
+
+
+enum org.itmo.is.lab2.entities.enums.Position {
++  HEAD_OF_DIVISION
++  DEVELOPER
++  BAKER
++  MANAGER_OF_CLEANING
+}
+
+class org.itmo.is.lab2.repositories.LocationRepository {
++ Location insert(EntityManager,Location)
++ List<Location> findAll(EntityManager)
++ List<Location> findAll(EntityManager,int,int)
++ Optional<Location> findById(EntityManager,Integer)
++ List<Location> findAllByIds(EntityManager,Collection<Integer>)
++ boolean deleteById(EntityManager,Integer)
++ List<Location> findAllExceptId(EntityManager,Integer)
++ List<Location> findAllExceptId(EntityManager,Integer,int,int)
++ void insertAll(EntityManager,List<Location>)
++ long countAll(EntityManager)
+}
+
+class org.itmo.is.lab2.converters.ZonedDateTimeConverter {
++ Timestamp convertToDatabaseColumn(ZonedDateTime)
++ ZonedDateTime convertToEntityAttribute(Timestamp)
+}
+
+class org.itmo.is.lab2.configs.AuthFilter {
++ {static} String SESSION_INFO_PROPERTY
+- AuthService authService
++ void filter(ContainerRequestContext)
+}
+
+
+class org.itmo.is.lab2.exceptions.RuntimeExceptionMapper {
++ Response toResponse(RuntimeException)
+}
+
+class org.itmo.is.lab2.entities.Address {
+- Integer id
+- String street
+- Location town
+}
+
+enum org.itmo.is.lab2.entities.enums.Role {
++  USER
++  ADMIN
+}
+
+class org.itmo.is.lab2.controllers.LocationController {
+- LocationService locationService
++ Response createLocation(Location)
++ Response getAllLocations(Integer,Integer)
++ Response deleteLocation(Integer)
++ Response getLocationDependencies(Integer)
++ Response getAllLocationsExcept(Integer,Integer,Integer)
++ Response reassignAndDeleteLocation(Integer,List<DependencyReferenceDto>)
+}
+
+
+class org.itmo.is.lab2.exceptions.PersistenceExceptionMapper {
++ Response toResponse(PersistenceException)
+- boolean isSerializationFailure(Throwable)
+}
+
+class org.itmo.is.lab2.exceptions.WebApplicationExceptionMapper {
++ Response toResponse(WebApplicationException)
+}
+
+class org.itmo.is.lab2.entities.User {
+- Integer id
+- String username
+- String passwordHash
+- Role role
+}
+
+enum org.itmo.is.lab2.entities.enums.ImportStatus {
++  SUCCESS
++  FAILED
+}
+
+class org.itmo.is.lab2.controllers.PersonController {
+- PersonService personService
++ Response createPerson(PersonDto.Full)
++ Response getAllPersons(boolean,Integer,Integer)
++ Response deletePerson(Integer)
++ Response updatePerson(PersonDto.Full)
++ Response getPersonById(Integer)
++ Response getPersonDependencies(Integer)
++ Response getAllPersonsExcept(Integer,Integer,Integer)
++ Response reassignAndDeletePerson(Integer,List<DependencyReferenceDto>)
+}
+
+
+class org.itmo.is.lab2.entities.dtos.PersonDto {
+}
+class org.itmo.is.lab2.entities.dtos.PersonDto$Short {
+- Integer id
+- String passportId
+}
+
+class org.itmo.is.lab2.entities.dtos.PersonDto$Full {
+- Integer id
+- Color eyeColor
+- Color hairColor
+- Integer locationId
+- OffsetDateTime birthday
+- Integer height
+- String passportId
+- Country nationality
+}
+
+class org.itmo.is.lab2.services.CoordinatesService {
+- EntityManagerFactory entityManagerFactory
+- CoordinatesRepository coordinatesRepository
+- WorkerRepository workerRepository
+- WorkerService workerService
++ Coordinates createCoordinates(Coordinates)
++ void validateCoordinates(Coordinates)
++ List<Coordinates> getAllCoordinates()
++ List<Coordinates> getAllCoordinates(int,int)
+- DeleteResult deleteCoordinatesInTx(EntityManager,Integer)
++ List<DependencyReferenceDto> getDependencies(Integer)
++ List<Coordinates> getAllCoordinatesExceptId(Integer)
++ List<Coordinates> getAllCoordinatesExceptId(Integer,int,int)
++ DeleteResult deleteCoordinates(Integer)
++ DeleteResult reassignAndDelete(Integer,List<DependencyReferenceDto>)
++ long countAllCoordinates()
+}
+
+
+class org.itmo.is.lab2.repositories.CoordinatesRepository {
++ Coordinates insert(EntityManager,Coordinates)
++ List<Coordinates> findAll(EntityManager)
++ List<Coordinates> findAll(EntityManager,int,int)
++ Optional<Coordinates> findById(EntityManager,Integer)
++ List<Coordinates> findAllByIds(EntityManager,Collection<Integer>)
++ boolean deleteById(EntityManager,Integer)
++ List<Coordinates> findAllExceptId(EntityManager,Integer)
++ List<Coordinates> findAllExceptId(EntityManager,Integer,int,int)
++ void insertAll(EntityManager,List<Coordinates>)
++ boolean existsByXAndY(EntityManager,Double,int)
++ long countAll(EntityManager)
+}
+
+class org.itmo.is.lab2.entities.dtos.delete.DependencyReferenceDto {
+- EntityType entityType
+- Integer entityId
+- Integer replacementId
+}
+
+enum org.itmo.is.lab2.entities.dtos.delete.DeleteResult {
++  DELETED
++  NOT_FOUND
++  IN_USE
+}
+
+enum org.itmo.is.lab2.entities.dtos.delete.EntityType {
++  WORKER
++  ORGANIZATION
++  ORGANIZATION_OFFICIAL_ADDRESS
++  ORGANIZATION_POSTAL_ADDRESS
++  PERSON
++  ADDRESS
++  LOCATION
++  COORDINATES
+}
+
+class org.itmo.is.lab2.entities.dtos.UserDto {
+}
+class org.itmo.is.lab2.entities.dtos.UserDto$LoginRequest {
+- String username
+- String password
+}
+
+class org.itmo.is.lab2.entities.dtos.UserDto$RegisterRequest {
+- String username
+- String password
+- Role role
+- String adminSecret
+}
+
+class org.itmo.is.lab2.entities.dtos.UserDto$UserInfo {
+- Integer id
+- String username
+- Role role
+}
+
+class org.itmo.is.lab2.entities.Coordinates {
+- Integer id
+- Double x
+- int y
+}
+
+class org.itmo.is.lab2.exceptions.IllegalArgumentExceptionMapper {
++ Response toResponse(IllegalArgumentException)
+}
+
+class org.itmo.is.lab2.entities.Worker {
+- Integer id
+- String name
+- Coordinates coordinates
+- ZonedDateTime creationTime
+- Organization organization
+- int salary
+- float rating
+- ZonedDateTime startDate
+- Position position
+- Status status
+- Person person
+- ZonedDateTime makeCreationTime()
+}
+
+
+enum org.itmo.is.lab2.entities.enums.Status {
++  FIRED
++  REGULAR
++  PROBATION
+}
+
+class org.itmo.is.lab2.entities.dtos.AddressDto {
+- Integer id
+- String street
+- Integer townId
+}
+
+
+
+jakarta.ws.rs.container.ContainerRequestFilter <|.. org.itmo.is.lab2.configs.CorsFilter
+jakarta.ws.rs.container.ContainerResponseFilter <|.. org.itmo.is.lab2.configs.CorsFilter
+jakarta.ws.rs.ext.ExceptionMapper <|.. org.itmo.is.lab2.exceptions.ConstraintViolationExceptionMapper
+org.itmo.is.lab2.entities.dtos.OrganizationDto +.. org.itmo.is.lab2.entities.dtos.OrganizationDto$Short
+org.itmo.is.lab2.entities.dtos.OrganizationDto +.. org.itmo.is.lab2.entities.dtos.OrganizationDto$Full
+org.itmo.is.lab2.services.AuthService +.. org.itmo.is.lab2.services.AuthService$SessionInfo
+org.itmo.is.lab2.services.AuthService +.. org.itmo.is.lab2.services.AuthService$AuthResult
+jakarta.ws.rs.core.Application <|-- org.itmo.is.lab2.RestApplication
+org.itmo.is.lab2.services.ImportService +.. org.itmo.is.lab2.services.ImportService$CoordKey
+jakarta.persistence.AttributeConverter <|.. org.itmo.is.lab2.converters.ZonedDateTimeConverter
+jakarta.ws.rs.container.ContainerRequestFilter <|.. org.itmo.is.lab2.configs.AuthFilter
+jakarta.ws.rs.ext.ExceptionMapper <|.. org.itmo.is.lab2.exceptions.RuntimeExceptionMapper
+jakarta.ws.rs.ext.ExceptionMapper <|.. org.itmo.is.lab2.exceptions.PersistenceExceptionMapper
+jakarta.ws.rs.ext.ExceptionMapper <|.. org.itmo.is.lab2.exceptions.WebApplicationExceptionMapper
+org.itmo.is.lab2.entities.dtos.PersonDto +.. org.itmo.is.lab2.entities.dtos.PersonDto$Short
+org.itmo.is.lab2.entities.dtos.PersonDto +.. org.itmo.is.lab2.entities.dtos.PersonDto$Full
+org.itmo.is.lab2.entities.dtos.UserDto +.. org.itmo.is.lab2.entities.dtos.UserDto$LoginRequest
+org.itmo.is.lab2.entities.dtos.UserDto +.. org.itmo.is.lab2.entities.dtos.UserDto$RegisterRequest
+org.itmo.is.lab2.entities.dtos.UserDto +.. org.itmo.is.lab2.entities.dtos.UserDto$UserInfo
+jakarta.ws.rs.ext.ExceptionMapper <|.. org.itmo.is.lab2.exceptions.IllegalArgumentExceptionMapper
+@enduml
